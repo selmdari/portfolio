@@ -1,6 +1,6 @@
 ---
 title: Automated Pill Dispenser Prototype
-summary: Built to help my grandmother take two different pills at two different times each day, and give me a way to track that she actually did. Uses curving magazine geometry to prevent capsule jams, a single motor serving two independent magazines through motion sequencing, and a light sensor to confirm dispensing and pickup.
+summary: Built so my grandmother can take two different pills at two different times each day, and so I can check that she actually did. A curving magazine geometry prevents capsule jams, one motor serves two independent magazines through motion sequencing, and a light sensor confirms dispensing and pickup.
 thumbnail: /images/projects/automated-pill-dispenser/thumbnail.jpg
 date: 2025-04
 disciplines:
@@ -37,78 +37,78 @@ import AtAGlance from '../../src/components/AtAGlance.astro';
 
 <AtAGlance>
 
-A desk-sized pill dispenser I built for my grandmother. Two pills, two schedules, fully automated. The goal: she takes her meds every day without relying on memory, and I can confirm remotely that she did. It runs on a fixed daily schedule, dispenses each pill at its scheduled time, and logs every pickup to Home Assistant over MQTT. Deployed at her home and running since April 2025.
-The hard part was dispensing reliably with zero tolerance for jams or missed doses. A curving sinusoidal magazine channel physically prevents capsules from tilting. One closed-loop DC motor drives both magazines through motion sequencing. An ambient light sensor confirms dispensing and pickup through differential detection.
+A desk-sized pill dispenser I built for my grandmother. It handles two pills, each on its own daily schedule, so she doesn't have to remember her meds and I can check remotely that she took them. At each scheduled time it dispenses the right pill, then logs the pickup to Home Assistant over MQTT. It has been running at her home since April 2025.
+The hard part was dispensing reliably, with no room for jams or missed doses. A curving sinusoidal magazine channel keeps capsules from tilting. One geared DC motor with an absolute encoder drives both magazines through motion sequencing. An ambient light sensor confirms dispensing and pickup by comparing each reading against a baseline.
 
 </AtAGlance>
 
 ## Motivation
 
-My grandmother takes a daily pill on a fixed schedule. The goal was a dispenser that would dose reliably, alert her when it was time, and give the family remote confirmation that the pill was actually taken — something small enough to sit on her bedside table without being intrusive.
+My grandmother takes two different pills every day, each at its own time. I wanted a dispenser that would dose reliably, tell her when a pill was ready, and let the family confirm remotely that she took it. It also had to be small enough to sit on her bedside table without getting in the way.
 
-Manual pill boxes require weekly refilling and provide no confirmation. Automated dispensers at the high end target institutional, high-volume environments and are priced accordingly. Nothing existed at the point on that spectrum that made sense for a single elderly user at home.
+Manual pill boxes need refilling every week and confirm nothing. Automated dispensers exist, but the serious ones are built and priced for high-volume institutions. Nothing in between made sense for one elderly person living at home.
 
-The constraint that shaped every downstream decision: any failure rate above zero is a system failure. A missed dose for my grandmother is not a degraded outcome — it's a health risk.
+One constraint drove every design decision after that: any failure rate above zero counts as a failure. For my grandmother, a missed dose is a health risk.
 
 ## Mechanical system
 
 ### The capsule stacking problem
 
-The core challenge with cylindrical capsules in a vertical magazine is unconstrained tilt. A capsule that rotates past horizontal jams the feed path.
+Cylindrical capsules in a vertical magazine are free to tilt, and that's the core problem. A capsule that tips too far toward vertical jams the feed path.
 
-The first iteration attempted vibration-based orientation: an offset weight on the dispensing motor axis, driven through a rapid back-and-forth routine in a funnel-style hopper. It failed for two reasons:
+My first version tried to orient the capsules with vibration. An offset weight on the dispensing motor shaft shook a funnel-style hopper with a rapid back-and-forth routine. It failed for two reasons:
 
-1. Vibration-based orientation is inherently probabilistic.
-2. Gelatin capsule coatings exhibit high friction depending on packing pressure, funnel material, and surface roughness.
+1. Vibration makes the right orientation likely, never certain.
+2. Gelatin capsules have high friction, and how much depends on packing pressure, funnel material, and surface roughness.
 
-The redesign discarded active orientation entirely. The question became: what geometry makes horizontal tilt physically impossible rather than statistically unlikely?
+So the redesign dropped active orientation altogether. I needed a geometry that makes a jamming tilt physically impossible, not just unlikely.
 
 ### Magazine geometry
 
-The magazine uses a continuous curving channel — a sinusoidal path that constrains each capsule against the wall, limiting tilt to ~15 degrees. At that angle, a capsule cannot reach vertical; it re-centres horizontally under gravity. The failure mode was eliminated by geometry, not by sensing or correction.
+The magazine is one continuous curving channel. Its sinusoidal path holds each capsule against the wall and limits tilt to about 15 degrees. At that angle a capsule can't reach vertical, so gravity brings it back to horizontal. Geometry alone removes this failure mode, and nothing has to sense or correct it.
 
 ![Magazine channel cross-section with capsule in position, annotated contact points and 15-degree tilt limit](/images/projects/automated-pill-dispenser/magazine-channel-cross-section.jpg)
 
-The 15-degree limit was a design target, not a derived figure. The channel cross-section was tightened until tilt to vertical became geometrically impossible, then validated in CAD before printing. Capacity is 34 pills — one month at one per day plus a four-pill buffer, so the family only needs to refill it once a month during a regular visit. The curving path also collapses the feed path into a smaller vertical footprint, keeping the unit compact for a bedside table.
+I set 15 degrees as a design target; it doesn't come from a calculation. I tightened the channel cross-section until a capsule could no longer tilt to vertical, then checked it in CAD before printing. Each magazine holds 34 pills, which is a month at one a day plus a four-pill buffer. The family only has to refill it once a month, during a regular visit. The curving path also packs the feed into less height, so the unit stays small enough for a bedside table.
 
 ### Dispensing mechanism
 
-A single rotating cylinder serves both magazines. Rotation direction and move sequence determine which magazine dispenses. The barrel has two slots 180 degrees apart, one per pill.
+A single rotating cylinder serves both magazines. The rotation direction and the move sequence decide which magazine dispenses. The barrel has two slots 180 degrees apart, one per pill.
 
 ![Animated motion diagram showing the dispensing sequence for each pill](/images/projects/automated-pill-dispenser/dispense-sequence.gif)
 
 ### Structural design
 
-Base and magazine are monolithic printed parts requiring no support structures. Print orientation for FDM was a primary design constraint. The lid uses a print-in-place hinge. The front panel is acrylic — dust protection with internal visibility so pill count is readable at a glance, making it easy to check the remaining supply during visits.
+The base and the magazine are single printed parts that need no supports, so FDM print orientation was a main constraint from the start. The lid uses a print-in-place hinge. The front panel is acrylic. It keeps dust out and shows the pill count at a glance, so it's easy to check the remaining supply during visits.
 
 ## Actuation and control
 
-A geared DC motor drives the dispensing cylinder through a custom spur gear sized for the required torque and speed. Position feedback uses an AS5600 absolute magnetic encoder. Absolute reference within the sub-360-degree working range means no cumulative error and no re-homing after power cycles — important for a device that needs to recover silently after any power interruption without requiring intervention.
+A geared DC motor turns the dispensing cylinder through a custom spur gear, sized for the torque and speed the job needs. An AS5600 absolute magnetic encoder gives position feedback. The working range is under 360 degrees, so the reading is always absolute: no error builds up, and the dispenser doesn't need to re-home after a power cut. That matters for a device that has to recover on its own from any power interruption, with nobody there to step in.
 
-The motion profile is trapezoidal with controlled acceleration and deceleration to reduce mechanical noise. Full PID was evaluated and rejected: at low speed with low disturbance loads, open-loop motion profiling with encoder confirmation is sufficient.
+The motion profile is trapezoidal, with controlled acceleration and deceleration to keep mechanical noise down. I looked at full PID and dropped it. At low speed and with small disturbance loads, an open-loop motion profile followed by an encoder check is enough.
 
-On startup the system moves to a known home reference. Dispense cycles are triggered by MQTT commands from Home Assistant on a schedule matched to my grandmother's medication routine.
+At startup the controller reads the encoder angle and moves straight to the idle position, with no homing search. Home Assistant triggers each dispense cycle over MQTT, on a schedule that matches my grandmother's medication routine.
 
 ## System states and verification
 
 ![System state diagram: Idle, Dispense Triggered, Cylinder Moving, Awaiting Occlusion, Pill Detected, Awaiting Pickup, Confirmed, Error, with transitions annotated with trigger conditions and timeout logic](/images/projects/automated-pill-dispenser/system-state-diagram.svg)
 
-Before each cycle, the sensor samples a baseline ambient light reading. When the dispensed pill drops, it occludes the sensor. The differential confirms the pill left the magazine. A flashing LED signals to my grandmother that the pill is ready. When she picks it up, the sensor returns to baseline, the indicator clears, and the pickup event logs to Home Assistant — giving the family a timestamped confirmation remotely.
+Before each cycle, the sensor takes a baseline reading of the ambient light. When the dispensed pill drops, it covers the sensor, and the change from the baseline confirms that the pill left the magazine. A flashing LED tells my grandmother her pill is ready. When she picks it up, the reading goes back to baseline, the LED turns off, and the pickup is logged to Home Assistant. The family gets a timestamped confirmation remotely.
 
-If no occlusion is detected after a completed dispense cycle, the system logs an error. The failure mode is visible and recorded, and the family can be notified via Home Assistant automation.
+If the sensor sees no occlusion after a completed dispense cycle, the system logs an error. The failure is visible and on record, and a Home Assistant automation can notify the family.
 
 ## Electronics
 
-The PCB is a general-purpose board designed and manufactured for a previous project. It follows a template used across multiple builds: ESP8266 MCU as a removable module, 9–12V barrel jack input, LM7805 linear regulator, MOSFET-switched output for peripherals above logic voltage, and header breakouts for I2C and GPIO. The switched output here drives the 12V LED indicator.
+The PCB is a general-purpose board designed and manufactured for an earlier project. It follows a template I reuse across builds: an ESP8266 MCU on a removable module, a 9–12V barrel jack input, an LM7805 linear regulator, a MOSFET-switched output for peripherals above logic voltage, and header breakouts for I2C and GPIO. Here the switched output drives the 12V LED indicator.
 
 ![PCB with MCU module seated showing MOSFET outputs, header breakouts, and module connector](/images/projects/automated-pill-dispenser/pcb-mcu-seated.jpg)
 
-The board has known weaknesses. Ground management uses a stitched fill with manual vias rather than a dedicated ground plane. The LM7805 is adequate for the MCU's low power draw but thermally inefficient compared to a buck converter. The ESP8266 is now largely deprecated in favour of newer Espressif modules. Unused board area increases unit cost and reduces panel density for fabrication. A future revision would target a smaller footprint, USB-C PD input, buck regulation, and an ESP32 with Zigbee/Thread for native Home Assistant integration.
+The board has known weaknesses. There's no dedicated ground plane, only a stitched fill with manual vias. The LM7805 is fine for the MCU's low power draw, but it turns more of the input into heat than a buck converter would. The ESP8266 has largely been replaced by newer Espressif modules. Unused board area raises the unit cost and lowers panel density at fabrication. A future revision would aim for a smaller footprint, USB-C PD input, buck regulation, and an ESP32 with Zigbee/Thread for native Home Assistant integration.
 
 ## Result
 
 ![Automated Pill Dispenser](/images/projects/automated-pill-dispenser/thumbnail.jpg)
 
-The system has run autonomously at my grandmother's home on a daily schedule since April 2025 with zero missed doses. Pill count at each refill has matched the expected count every cycle, confirming consistent mechanical and sensing performance over sustained use.
+The dispenser has run on its own at my grandmother's home, on a daily schedule, since April 2025, with no missed doses. At every refill the pill count has matched the expected count, which shows that the mechanism and the sensing have stayed consistent over long-term use.
 
-**Scope boundary:** Designed and deployed for a single elderly user in a home environment. Sensing logic handles the intended operating conditions reliably. Ambient light variation across environments, alternate capsule geometries, and multi-user operation are not addressed and would require further development.
+**Scope:** I designed and deployed this for one elderly user at home, and the sensing logic is reliable in the conditions it was built for. It doesn't handle ambient light that varies between environments, other capsule shapes, or several users. Those would need more development.

@@ -1,6 +1,6 @@
 ---
 title: "Prototype de distributeur automatique de pilules"
-summary: "Conçu pour aider ma grand-mère à prendre deux pilules différentes à des heures différentes chaque jour, et me permettre de vérifier à distance qu'elle l'a bien fait. Canal sinusoïdal anti-blocage, moteur unique pour deux magasins par séquençage de mouvement, capteur de lumière pour confirmer la prise."
+summary: "Conçu pour que ma grand-mère prenne deux pilules différentes à deux heures différentes chaque jour, et pour que je puisse vérifier à distance qu'elle l'a bien fait. Un canal sinusoïdal empêche les blocages, un seul moteur dessert deux magasins par séquençage de mouvement, et un capteur de lumière confirme la distribution et la prise."
 thumbnail: /images/projects/automated-pill-dispenser/thumbnail.jpg
 date: 2025-04
 disciplines:
@@ -37,95 +37,80 @@ import AtAGlance from '../../src/components/AtAGlance.astro';
 
 <AtAGlance label="en bref">
 
-Un distributeur de pilules de bureau que j'ai construit pour ma grand-mère. Deux pilules, deux horaires, tout automatisé.
-L'objectif : qu'elle prenne ses médicaments chaque jour sans avoir à y penser, et que je puisse confirmer à distance que c'est fait.
-Il tourne sur un horaire fixe, distribue chaque pilule à l'heure prévue et enregistre chaque prise dans Home Assistant via MQTT. Déployé chez elle depuis avril 2025.
-Le vrai défi : distribuer de façon fiable, avec une tolérance zéro pour les blocages ou les doses manquées. Un canal sinusoïdal courbe empêche physiquement les gélules de s'incliner. Un seul moteur à courant continu en boucle fermée entraîne les deux magasins par séquençage de mouvement. Un capteur de lumière ambiante confirme la distribution et la prise par détection différentielle.
+Un distributeur de pilules de bureau que j'ai construit pour ma grand-mère. Il gère deux pilules, chacune avec son propre horaire quotidien : elle n'a pas à se souvenir de ses médicaments, et je peux vérifier à distance qu'elle les a pris.
+À chaque heure prévue, il distribue la bonne pilule, puis enregistre la prise dans Home Assistant via MQTT. Il fonctionne chez elle depuis avril 2025.
+Le plus difficile était de distribuer de façon fiable, sans aucune marge pour un blocage ou une dose manquée. Un canal sinusoïdal courbe empêche les gélules de basculer. Un seul motoréducteur à courant continu, avec un encodeur absolu, entraîne les deux magasins par séquençage de mouvement. Un capteur de lumière ambiante confirme la distribution et la prise en comparant chaque mesure à une référence.
 
 </AtAGlance>
 
 ## Motivation
 
-Ma grand-mère prend une pilule chaque jour, à heure fixe.
-L'objectif : un distributeur fiable, capable de l'alerter au bon moment et de donner à la famille une confirmation à distance que la pilule a bien été prise — assez compact pour tenir sur sa table de nuit sans être encombrant.
+Ma grand-mère prend deux pilules différentes chaque jour, chacune à son heure.
+Je voulais un distributeur fiable, qui l'avertisse quand une pilule est prête et qui permette à la famille de confirmer à distance qu'elle l'a prise. Il devait aussi être assez compact pour sa table de nuit, sans encombrer.
 
-Les piluliers classiques demandent un remplissage hebdomadaire et ne confirment rien. Les distributeurs automatiques haut de gamme visent les milieux institutionnels et sont tarifés en conséquence. Rien n'existait dans cet espace pour une personne âgée vivant seule chez elle.
+Les piluliers classiques se remplissent chaque semaine et ne confirment rien. Les distributeurs automatiques sérieux sont conçus et tarifés pour des établissements à gros volume. Entre les deux, rien ne convenait à une personne âgée vivant seule chez elle.
 
-La contrainte qui a guidé toutes les décisions de conception : un taux d'échec supérieur à zéro, c'est un échec tout court. Une dose manquée, ce n'est pas un résultat dégradé — c'est un risque pour sa santé.
+Une contrainte a guidé toutes les décisions de conception : un taux d'échec supérieur à zéro est un échec. Pour ma grand-mère, une dose manquée est un risque pour sa santé.
 
 ## Système mécanique
 
 ### Le problème de l'empilement des gélules
 
-Le problème principal avec des gélules cylindriques dans un magasin vertical : l'inclinaison libre. Une gélule qui bascule au-delà de l'horizontale bloque le circuit d'alimentation.
+Dans un magasin vertical, des gélules cylindriques peuvent s'incliner librement, et c'est là tout le problème. Une gélule qui bascule trop vers la verticale bloque le circuit d'alimentation.
 
-La première approche : orientation par vibrations — un contrepoids excentrique sur l'axe moteur, animé d'un mouvement de va-et-vient rapide dans une trémie en entonnoir.
-Deux raisons d'échec :
+Ma première version orientait les gélules par vibration. Un contrepoids excentrique sur l'axe du moteur de distribution secouait une trémie en entonnoir par un va-et-vient rapide. Elle a échoué pour deux raisons :
 
-1. L'orientation par vibrations est fondamentalement probabiliste.
-2. Les enrobages en gélatine génèrent un frottement élevé qui varie selon la pression d'entassement, le matériau de l'entonnoir et la rugosité des surfaces.
+1. La vibration rend la bonne orientation probable, jamais certaine.
+2. Les gélules en gélatine frottent beaucoup, et ce frottement varie selon la pression d'entassement, le matériau de l'entonnoir et la rugosité des surfaces.
 
-La refonte a abandonné l'orientation active. La question s'est reformulée : quelle géométrie rend l'inclinaison physiquement impossible, plutôt que statistiquement improbable ?
+La refonte a donc abandonné toute orientation active. Il fallait une géométrie qui rende un basculement bloquant physiquement impossible, et pas seulement improbable.
 
 ### Géométrie du magasin
 
-Le magasin repose sur un canal courbe continu — un profil sinusoïdal qui maintient chaque gélule contre la paroi, limitant l'inclinaison à environ 15 degrés.
-À cet angle, la gélule ne peut pas basculer à la verticale ; elle se recentre d'elle-même sous l'effet de la gravité.
-Le mode de défaillance est éliminé par la géométrie, pas par la détection ou la correction.
+Le magasin est un canal courbe continu. Son profil sinusoïdal maintient chaque gélule contre la paroi et limite l'inclinaison à environ 15 degrés. À cet angle, une gélule ne peut pas atteindre la verticale, et la gravité la ramène à l'horizontale. La géométrie suffit à éliminer ce mode de défaillance, sans rien à détecter ni à corriger.
+
 ![Coupe transversale du canal du magasin avec une gélule en position, points de contact annotés et limite d'inclinaison de 15 degrés](/images/projects/automated-pill-dispenser/magazine-channel-cross-section.jpg)
 
-Les 15 degrés n'étaient pas un chiffre calculé, mais un objectif de conception.
-La section du canal a été resserrée jusqu'à ce que le basculement à la verticale devienne géométriquement impossible, puis validée en CAO avant impression.
-La capacité est de 34 pilules — un mois à une par jour, plus une marge de quatre pilules, pour que la famille n'ait à le remplir qu'une fois par mois lors d'une visite.
-Le profil courbe compresse aussi le circuit d'alimentation dans une empreinte verticale réduite, ce qui garde l'appareil compact pour une table de nuit.
+J'ai fixé 15 degrés comme objectif de conception ; ce chiffre ne vient pas d'un calcul. J'ai resserré la section du canal jusqu'à ce qu'une gélule ne puisse plus basculer à la verticale, puis je l'ai validée en CAO avant l'impression. Chaque magasin contient 34 pilules, soit un mois à raison d'une par jour, plus une marge de quatre pilules. La famille n'a donc à le remplir qu'une fois par mois, lors d'une visite. Le profil courbe réduit aussi la hauteur du circuit d'alimentation, ce qui garde l'appareil assez compact pour une table de nuit.
 
 ### Mécanisme de distribution
 
-Un seul cylindre rotatif dessert les deux magasins. Le sens de rotation et la séquence de mouvement déterminent lequel distribue.
-Le barillet compte deux fentes à 180 degrés, une par pilule.
+Un seul cylindre rotatif dessert les deux magasins. Le sens de rotation et la séquence de mouvement déterminent quel magasin distribue. Le barillet a deux fentes à 180 degrés l'une de l'autre, une par pilule.
+
 ![Schéma de mouvement animé montrant la séquence de distribution pour chaque pilule](/images/projects/automated-pill-dispenser/dispense-sequence.gif)
 
 ### Conception structurelle
 
-La base et le magasin sont des pièces monolithiques imprimées sans aucun support. L'orientation d'impression était une contrainte de conception de premier ordre. Le couvercle intègre une charnière imprimée en place (print-in-place).
-Le panneau avant est en acrylique — protection contre la poussière avec visibilité directe sur les pilules restantes, pour vérifier d'un coup d'œil lors des visites.
+La base et le magasin sont des pièces imprimées d'un seul tenant, sans aucun support : l'orientation d'impression FDM a été une contrainte majeure dès le départ. Le couvercle utilise une charnière imprimée en place (print-in-place). Le panneau avant est en acrylique. Il protège de la poussière et laisse voir les pilules restantes d'un coup d'œil, ce qui facilite la vérification lors des visites.
 
 ## Actionnement et contrôle
 
-Un motoréducteur à courant continu entraîne le cylindre via un engrenage droit dimensionné pour le couple et la vitesse requis.
-Le retour de position repose sur un encodeur magnétique absolu AS5600. La référence absolue dans une plage inférieure à 360 degrés élimine les erreurs cumulatives et le besoin de recalage après chaque remise sous tension — indispensable pour un appareil qui doit reprendre son fonctionnement silencieusement après une coupure de courant.
-Le profil de mouvement est trapézoïdal, avec accélération et décélération contrôlées pour limiter le bruit mécanique.
-Un PID complet a été envisagé puis écarté : à faible vitesse et sous faible charge perturbatrice, un profilage de mouvement en boucle ouverte avec confirmation par encodeur suffit.
-Au démarrage, le système se positionne sur une référence d'origine connue. Les cycles de distribution sont déclenchés par commandes MQTT depuis Home Assistant, selon un horaire calé sur la routine médicamenteuse de ma grand-mère.
+Un motoréducteur à courant continu entraîne le cylindre via un engrenage droit sur mesure, dimensionné pour le couple et la vitesse nécessaires. Un encodeur magnétique absolu AS5600 fournit le retour de position. Comme la plage de travail reste sous 360 degrés, la mesure est toujours absolue : aucune erreur ne s'accumule, et le distributeur n'a pas besoin de se recaler après une coupure de courant. C'est essentiel pour un appareil qui doit repartir seul après n'importe quelle coupure, sans que personne n'intervienne.
+
+Le profil de mouvement est trapézoïdal, avec une accélération et une décélération contrôlées pour limiter le bruit mécanique. J'ai envisagé un PID complet, puis je l'ai écarté. À faible vitesse et sous de faibles charges perturbatrices, un profil de mouvement en boucle ouverte suivi d'une vérification par l'encodeur suffit.
+
+Au démarrage, le contrôleur lit l'angle de l'encodeur et va directement à la position d'attente, sans recherche d'origine. Home Assistant déclenche chaque cycle de distribution via MQTT, selon un horaire calé sur la routine médicamenteuse de ma grand-mère.
 
 ## États du système et vérification
 
 ![Diagramme d'état du système : Inactif, Distribution déclenchée, Cylindre en mouvement, En attente d'occlusion, Pilule détectée, En attente de retrait, Confirmé, Erreur, avec les transitions annotées des conditions de déclenchement et de la logique de délai d'attente](/images/projects/automated-pill-dispenser/system-state-diagram.svg)
 
-Avant chaque cycle, le capteur prend une mesure de référence de la lumière ambiante.
-Quand la pilule distribuée tombe, elle occulte le capteur. L'écart par rapport à la référence confirme qu'elle a bien quitté le magasin.
-Une LED clignotante signale à ma grand-mère que la pilule est prête à être prise.
-Quand elle la prend, le capteur revient à sa valeur de référence, l'indicateur s'éteint, et l'événement est enregistré dans Home Assistant — offrant à la famille une confirmation horodatée à distance.
-Si aucune occlusion n'est détectée après un cycle complet, le système enregistre une erreur. Le mode de défaillance est visible et consigné ; la famille peut être notifiée via les automatisations Home Assistant.
+Avant chaque cycle, le capteur mesure la lumière ambiante pour établir une référence. Quand la pilule distribuée tombe, elle masque le capteur, et l'écart avec la référence confirme qu'elle a bien quitté le magasin. Une LED clignotante indique à ma grand-mère que sa pilule est prête. Quand elle la prend, la mesure revient à la référence, la LED s'éteint et la prise est enregistrée dans Home Assistant. La famille reçoit ainsi une confirmation horodatée à distance.
+
+Si aucune occultation n'est détectée après un cycle complet, le système enregistre une erreur. La défaillance est visible et consignée, et une automatisation Home Assistant peut prévenir la famille.
 
 ## Électronique
 
-Le PCB est une carte polyvalente conçue et fabriquée pour un projet antérieur.
-Elle suit une architecture réutilisée sur plusieurs projets : module ESP8266 amovible, entrée jack baril 9–12 V, régulateur linéaire LM7805, sortie commutée par MOSFET pour les périphériques au-dessus de la tension logique, connecteurs I2C et GPIO. Ici, la sortie commutée pilote l'indicateur LED 12 V.
+Le PCB est une carte polyvalente conçue et fabriquée pour un projet antérieur. Elle suit un modèle que je réutilise d'un projet à l'autre : module ESP8266 amovible, entrée jack baril 9–12 V, régulateur linéaire LM7805, sortie commutée par MOSFET pour les périphériques au-dessus de la tension logique, et connecteurs I2C et GPIO. Ici, la sortie commutée pilote l'indicateur LED 12 V.
 
 ![PCB avec le module MCU installé montrant les sorties MOSFET, les connecteurs d'en-tête et le connecteur de module](/images/projects/automated-pill-dispenser/pcb-mcu-seated.jpg)
 
-La carte a des faiblesses connues.
-Le plan de masse est remplacé par un remplissage quadrillé avec vias manuels.
-Le LM7805 convient à la faible consommation du microcontrôleur, mais reste thermiquement peu efficace comparé à un convertisseur buck.
-L'ESP8266 est aujourd'hui largement dépassé au profit des modules Espressif plus récents.
-La surface inutilisée augmente le coût unitaire et réduit la densité de panélisation.
-Une prochaine révision viserait une empreinte réduite, une entrée USB-C PD, une régulation buck et un ESP32 avec Zigbee/Thread pour une intégration native à Home Assistant.
+La carte a des faiblesses connues. Il n'y a pas de vrai plan de masse, seulement un remplissage de cuivre relié par des vias de couture posés à la main. Le LM7805 suffit pour la faible consommation du microcontrôleur, mais il dissipe plus de chaleur qu'un convertisseur buck. L'ESP8266 est aujourd'hui largement remplacé par des modules Espressif plus récents. La surface inutilisée augmente le coût unitaire et réduit la densité de panélisation. Une prochaine révision viserait une empreinte réduite, une entrée USB-C PD, une régulation buck et un ESP32 avec Zigbee/Thread pour une intégration native à Home Assistant.
 
 ## Résultat
 
 ![Distributeur automatique de pilules](/images/projects/automated-pill-dispenser/thumbnail.jpg)
 
-Le système fonctionne de façon autonome chez ma grand-mère sur horaire quotidien depuis avril 2025, sans aucune dose manquée.
-Le décompte de pilules à chaque remplissage correspond au nombre attendu, confirmant des performances mécaniques et de détection constantes sur la durée.
-**Périmètre :** Conçu et déployé pour un seul utilisateur âgé en milieu domestique. La logique de détection gère fiablement les conditions d'utilisation prévues. Les variations de lumière ambiante entre environnements, les géométries de gélules alternatives et l'usage multi-utilisateur ne sont pas pris en compte et demanderaient des développements supplémentaires.
+Le distributeur fonctionne de façon autonome chez ma grand-mère, selon un horaire quotidien, depuis avril 2025, sans aucune dose manquée. À chaque remplissage, le nombre de pilules correspond au nombre attendu, ce qui montre que la mécanique et la détection restent constantes sur la durée.
+
+**Périmètre :** conçu et déployé pour une seule personne âgée, à domicile. La logique de détection est fiable dans les conditions prévues. Elle ne gère pas les variations de lumière ambiante d'un environnement à l'autre, les autres formes de gélules ni l'usage par plusieurs personnes. Ces cas demanderaient des développements supplémentaires.
