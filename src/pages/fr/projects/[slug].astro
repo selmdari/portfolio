@@ -226,6 +226,14 @@ const showTocSidebar = showToc && headings.length > 0;
     margin: 1.5rem 0;
   }
 
+  /* Animated diagrams (GIF): keep native-ish size and center in the column */
+  .prose :global(img[src$=".gif"]),
+  .prose-solo :global(img[src$=".gif"]) {
+    width: auto;
+    max-width: min(100%, 480px);
+    margin: 1.5rem auto;
+  }
+
   .prose :global(video),
   .prose-solo :global(video) {
     width: 100%;
